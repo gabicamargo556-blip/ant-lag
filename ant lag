@@ -1,0 +1,215 @@
+local fenv = getfenv()
+local Lighting = game:GetService('Lighting')
+local Workspace = game:GetService('Workspace')
+local RunService = game:GetService('RunService')
+local Players = game:GetService('Players')
+local LocalPlayer = Players.LocalPlayer
+
+-- Remove GUI antiga
+local existingGui = Players.LocalPlayer.PlayerGui:FindFirstChild('CSQAntiLagGUI')
+if existingGui then existingGui:Destroy() end
+
+local screenGui = Instance.new('ScreenGui')
+screenGui.Name = 'CSQAntiLagGUI'
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer.PlayerGui
+
+local mainFrame = Instance.new('Frame')
+mainFrame.Draggable = true
+mainFrame.Position = UDim2.new(0.02, 0, 0.3, 0)
+mainFrame.Active = true
+mainFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+mainFrame.Size = UDim2.new(0, 220, 0, 125)
+mainFrame.Parent = screenGui
+
+local frameCorner = Instance.new('UICorner')
+frameCorner.CornerRadius = UDim.new(0, 12)
+frameCorner.Parent = mainFrame
+
+local gradientColors = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 0, 0)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(0, 200, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 0, 0)),
+})
+
+local gradient = Instance.new('UIGradient')
+gradient.Color = gradientColors
+gradient.Rotation = 45
+gradient.Parent = mainFrame
+
+local stroke = Instance.new('UIStroke')
+stroke.Thickness = 2
+stroke.Color = Color3.fromRGB(0, 200, 255)
+stroke.Parent = mainFrame
+
+local titleLabel = Instance.new('TextLabel')
+titleLabel.Font = Enum.Font.LuckiestGuy
+titleLabel.BackgroundTransparency = 1
+titleLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+titleLabel.Text = 'CSQ ANTI LAG FREE'
+titleLabel.TextSize = 16
+titleLabel.Size = UDim2.new(1, 0, 0, 26)
+titleLabel.Parent = mainFrame
+
+local antiLagButton = Instance.new('TextButton')
+antiLagButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+antiLagButton.Font = Enum.Font.LuckiestGuy
+antiLagButton.TextColor3 = Color3.fromRGB(0, 200, 255)
+antiLagButton.Position = UDim2.new(0.05, 0, 0.33, 0)
+antiLagButton.Text = 'ANTI LAG: OFF'
+antiLagButton.TextSize = 14
+antiLagButton.Size = UDim2.new(0.9, 0, 0, 34)
+antiLagButton.Parent = mainFrame
+
+local antiLagCorner = Instance.new('UICorner')
+antiLagCorner.CornerRadius = UDim.new(0, 8)
+antiLagCorner.Parent = antiLagButton
+
+local ultraButton = Instance.new('TextButton')
+ultraButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+ultraButton.Font = Enum.Font.LuckiestGuy
+ultraButton.TextColor3 = Color3.fromRGB(0, 200, 255)
+ultraButton.Position = UDim2.new(0.05, 0, 0.65, 0)
+ultraButton.Text = 'ULTRA MODE: OFF'
+ultraButton.TextSize = 13
+ultraButton.Size = UDim2.new(0.9, 0, 0, 30)
+ultraButton.Parent = mainFrame
+
+local ultraCorner = Instance.new('UICorner')
+ultraCorner.CornerRadius = UDim.new(0, 8)
+ultraCorner.Parent = ultraButton
+
+-- ------------------------------
+-- PROTEÇÃO PARA NÃO CAIR
+-- ------------------------------
+local function estaProtegido(instance)
+    return instance:IsDescendantOf(LocalPlayer.Character)
+        or instance.Name == "Baseplate"
+        or instance:IsA("Terrain")
+end
+
+-- ------------------------------
+-- FUNÇÕES SEPARADAS
+-- ------------------------------
+
+-- Anti-Lag padrão
+local function aplicarAntiLag(instance)
+    if not instance:IsDescendantOf(Workspace) or estaProtegido(instance) then return end
+
+    if instance:IsA('ParticleEmitter') or instance:IsA('Fire') or instance:IsA('Smoke') or instance:IsA('Sparkles') then
+        instance.Enabled = false
+    elseif instance:IsA('Decal') or instance:IsA('Texture') then
+        instance.Transparency = 1
+    elseif instance:IsA('BasePart') then
+        instance.Material = Enum.Material.Plastic
+        instance.Reflectance = 0
+        instance.CastShadow = false
+    end
+end
+
+-- Ultra Mode (mais forte)
+local function aplicarUltra(instance)
+    if not instance:IsDescendantOf(Workspace) or estaProtegido(instance) then return end
+
+    if instance:IsA('ParticleEmitter') or instance:IsA('Fire') or instance:IsA('Smoke') or instance:IsA('Sparkles')
+    or instance:IsA('Trail') or instance:IsA('Beam') or instance:IsA('Light') then
+        instance:Destroy()
+    elseif instance:IsA('Decal') or instance:IsA('Texture') then
+        instance.Transparency = 1
+    elseif instance:IsA('BasePart') then
+        instance.Material = Enum.Material.Plastic
+        instance.Reflectance = 0
+        instance.CastShadow = false
+        instance.Locked = true
+    elseif instance:IsA('Accessory') or instance:IsA('Clothing') or instance:IsA('Shirt') or instance:IsA('Pants') then
+        instance:Destroy()
+    end
+end
+
+-- ------------------------------
+-- VARIÁVEIS INDEPENDENTES
+-- ------------------------------
+local antiLagAtivo = false
+local ultraAtivo = false
+local conexaoAntiLag
+local conexaoUltra
+
+-- ------------------------------
+-- LÓGICA DOS BOTÕES
+-- ------------------------------
+
+antiLagButton.MouseButton1Click:Connect(function()
+    antiLagAtivo = not antiLagAtivo
+
+    if antiLagAtivo then
+        antiLagButton.Text = 'ANTI LAG: ON'
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 9e9
+        Lighting.Brightness = 1
+        Lighting.EnvironmentDiffuseScale = 0
+        Lighting.EnvironmentSpecularScale = 0
+
+        for _, efeito in pairs(Lighting:GetChildren()) do
+            if efeito:IsA('PostEffect') then efeito.Enabled = false end
+        end
+
+        for _, filho in pairs(Workspace:GetDescendants()) do
+            aplicarAntiLag(filho)
+        end
+
+        if conexaoAntiLag then conexaoAntiLag:Disconnect() end
+        conexaoAntiLag = Workspace.DescendantAdded:Connect(aplicarAntiLag)
+    else
+        antiLagButton.Text = 'ANTI LAG: OFF'
+        Lighting.GlobalShadows = true
+        Lighting.FogEnd = 1000
+        Lighting.Brightness = 2
+        Lighting.EnvironmentDiffuseScale = 1
+        Lighting.EnvironmentSpecularScale = 1
+
+        for _, efeito in pairs(Lighting:GetChildren()) do
+            if efeito:IsA('PostEffect') then efeito.Enabled = true end
+        end
+
+        if conexaoAntiLag then conexaoAntiLag:Disconnect() end
+    end
+end)
+
+ultraButton.MouseButton1Click:Connect(function()
+    ultraAtivo = not ultraAtivo
+
+    if ultraAtivo then
+        ultraButton.Text = 'ULTRA MODE: ON'
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 9e9
+        Lighting.Brightness = 0.4
+        Lighting.EnvironmentDiffuseScale = 0
+        Lighting.EnvironmentSpecularScale = 0
+        Lighting.Ambient = Color3.new(0.2, 0.2, 0.2)
+
+        for _, efeito in pairs(Lighting:GetChildren()) do
+            if efeito:IsA('PostEffect') or efeito:IsA('Atmosphere') then
+                efeito:Destroy()
+            end
+        end
+
+        for _, filho in pairs(Workspace:GetDescendants()) do
+            aplicarUltra(filho)
+        end
+
+        if conexaoUltra then conexaoUltra:Disconnect() end
+        conexaoUltra = Workspace.DescendantAdded:Connect(aplicarUltra)
+    else
+        ultraButton.Text = 'ULTRA MODE: OFF'
+        Lighting.GlobalShadows = true
+        Lighting.FogEnd = 1000
+        Lighting.Brightness = 2
+        Lighting.EnvironmentDiffuseScale = 1
+        Lighting.EnvironmentSpecularScale = 1
+        Lighting.Ambient = Color3.new(1, 1, 1)
+
+        if conexaoUltra then conexaoUltra:Disconnect() end
+    end
+end)
+
+print('✅ CSQ ANTI LAG - DOIS MODOS INDEPENDENTES CARREGADOS!')
